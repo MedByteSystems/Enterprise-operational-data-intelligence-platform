@@ -1,339 +1,82 @@
-# EODIP — Enterprise Operational Data Intelligence Platform
+# EODIP
 
-### End-to-End Data Engineering Platform for Supply Chain, Procurement, Sales & Decision Intelligence
+**Enterprise Operational Data Intelligence Platform**
 
-EODIP is an end-to-end **Data Engineering and Business Intelligence platform** designed to transform operational CSV data into structured, validated and analytics-ready datasets for decision-making.
+EODIP turns six operational CSV files into a PostgreSQL warehouse and a Power BI dashboard. The dashboard shows how sales and purchases change over time and which suppliers have the longest delivery delays.
 
-The platform implements the following workflow:
+[Run locally](#run-locally) · [Pipeline code](run_pipeline.py) · [Quality checks](src/validation/validate_pipeline.py) · [Star schema](docs/images/star-schema.svg)
 
-```text
-CSV Sources
-    ↓
-RAW
-    ↓
-STAGING
-    ↓
-DATA WAREHOUSE
-    ↓
-BI VIEWS
-    ↓
-POWER BI
-```
+## Results from a synthetic dataset
 
-## Project Overview
+The example dashboard covers **98,315 sales** and **19,646 purchases** after cleaning. It tracks seven indicators, including the late delivery rate and average delay. The figures describe a demonstration dataset and do not represent a company's operating results.
 
-EODIP focuses on building a reliable analytical data platform covering:
+![Power BI report showing sales and purchases by date, product rankings and supplier delays](docs/images/EODIP_Sales_SupplyChain_Dashboard.png.png)
 
-- Sales
-- Procurement
-- Suppliers
-- Products
-- Customers
-- Warehouses
+## How the data reaches Power BI
 
-The project demonstrates practical skills in **data ingestion, transformation, data quality, dimensional modeling, data warehousing, pipeline automation and Business Intelligence**.
+| Stage | Responsibility | Source |
+| --- | --- | --- |
+| Raw data | Load suppliers, products, customers, warehouses, purchases and sales into PostgreSQL. | [CSV ingestion](src/ingestion/load_raw.py) |
+| Staging | Standardize values, remove duplicates and check references before loading the warehouse. | [Data preparation](src/transformation/build_staging.py) |
+| Warehouse | Build two fact tables and five dimensions for dates, products, warehouses, customers and suppliers. | [Dimensional model](src/warehouse/build_dwh.py) |
+| Reporting | Expose sales, purchasing and supply chain views for Power BI. | [BI views](src/bi/build_bi.py) |
+| Validation | Check for empty tables, missing critical values, broken relationships and empty reporting views. | [Validation script](src/validation/validate_pipeline.py) |
 
-## Architecture
+[View the architecture](docs/images/architecture.svg) · [View the warehouse schema](docs/images/star-schema.svg)
 
-![EODIP Architecture](docs/images/architecture.svg)
+## Run locally
 
-### Data flow
+Use Git, Python with a virtual environment, and Docker with Compose. Power BI Desktop is only needed to explore the report interactively.
 
-```text
-RAW → STAGING → DWH → BI → Power BI
-```
+**Use an isolated development database.** The pipeline replaces project tables and rebuilds views. The sample generator writes six CSV files to `data/raw/`. Keep any data you want to retain outside this demo environment.
 
-## Data Warehouse
-
-The analytical model follows a **Star Schema** with:
-
-### Dimensions
-
-```text
-dim_date
-dim_product
-dim_customer
-dim_supplier
-dim_warehouse
-```
-
-### Fact tables
-
-```text
-fact_sales
-fact_purchases
-```
-
-![EODIP Star Schema](docs/images/star-schema.svg)
-
-The model separates reusable business dimensions from transactional facts to support analytical queries and reporting.
-
-## Data Engineering Pipeline
-
-The complete pipeline is orchestrated through a single Python entry point:
+### 1. Prepare the project
 
 ```bash
-python run_pipeline.py
-```
-
-Execution flow:
-
-```text
-1. Data ingestion
-       ↓
-2. RAW → STAGING
-       ↓
-3. STAGING → DWH
-       ↓
-4. DWH → BI
-       ↓
-5. Data Quality Validation
-```
-
-The orchestrator executes the ingestion, staging, warehouse, BI and validation steps in sequence.
-
-A successful end-to-end run ends with:
-
-```text
-EODIP PIPELINE COMPLETED SUCCESSFULLY
-```
-
-## Data Quality
-
-EODIP includes automated validation checks covering:
-
-- Required table availability
-- Critical NULL values
-- Referential integrity
-- Fact-to-dimension relationships
-- BI view availability
-- Presence of analytical data
-
-Key relationships validated include:
-
-```text
-Sales
- ├── Date
- ├── Product
- ├── Customer
- └── Warehouse
-
-Purchases
- ├── Date
- ├── Product
- ├── Supplier
- └── Warehouse
-```
-
-Run validation independently with:
-
-```bash
-python src/validation/validate_pipeline.py
-```
-
-Successful validation ends with:
-
-```text
-EODIP VALIDATION COMPLETED SUCCESSFULLY
-```
-
-## Business Intelligence
-
-The BI layer exposes business-oriented PostgreSQL views:
-
-```text
-bi.vw_sales_performance
-bi.vw_purchase_performance
-bi.vw_supply_chain_performance
-```
-
-These views provide the analytical foundation for Power BI.
-
-## Power BI Dashboard
-
-### EODIP — Sales & Supply Chain Dashboard
-
-The dashboard provides decision-oriented analysis of sales, procurement and supplier delivery performance.
-
-![EODIP Sales & Supply Chain Dashboard](docs/images/EODIP_Sales_SupplyChain_Dashboard.png.png)
-
-### Key indicators
-
-- Total Sales
-- Total Purchases
-- Units Sold
-- Sales Count
-- Purchase Count
-- Late Delivery Rate
-- Average Delivery Delay
-
-### Main analyses
-
-- Sales vs Purchases Evolution
-- Sales by Category
-- Top 10 Products by Sales
-- Top 10 Suppliers by Average Delivery Delay
-- Purchase Delivery Status
-
-### Filters
-
-- Date
-- Category
-
-The Power BI report is available in:
-
-```text
-powerbi/EODIP_Sales_SupplyChain_Dashboard.pbix
-```
-
-## Technology Stack
-
-| Area | Technologies |
-|---|---|
-| Programming | Python |
-| Data Processing | Pandas · NumPy |
-| Database | PostgreSQL |
-| Data Engineering | ETL/ELT · Data Pipelines |
-| Data Warehouse | Star Schema |
-| Business Intelligence | Power BI · DAX |
-| Data Quality | Automated Validation |
-| Containerization | Docker · Docker Compose |
-| Database Access | Psycopg / SQLAlchemy |
-| Version Control | Git · GitHub |
-
-## Project Structure
-
-```text
-enterprise-operational-data-intelligence-platform/
-│
-├── data/
-├── docker/
-├── docs/
-│   ├── architecture/
-│   ├── business/
-│   └── images/
-├── notebooks/
-├── powerbi/
-├── sql/
-│   └── bi/
-├── src/
-│   ├── data_generation/
-│   ├── ingestion/
-│   ├── quality/
-│   ├── transformation/
-│   ├── warehouse/
-│   ├── bi/
-│   └── validation/
-├── tests/
-├── docker-compose.yml
-├── .env.example
-├── requirements.txt
-├── run_pipeline.py
-└── README.md
-```
-
-## Configuration
-
-Create a local `.env` file from `.env.example`.
-
-For the Docker environment:
-
-```env
-DB_HOST=localhost
-DB_PORT=5433
-DB_NAME=postgres
-DB_USER=postgres
-DB_PASSWORD=postgres
-```
-
-The repository includes `.env` in `.gitignore`; local credentials should not be committed.
-
-## Installation
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/MedByteSystems/enterprise-operational-data-intelligence-platform.git
-cd enterprise-operational-data-intelligence-platform
-```
-
-### 2. Create the Python virtual environment
-
-```bash
+git clone https://github.com/MedByteSystems/Enterprise-operational-data-intelligence-platform.git
+cd Enterprise-operational-data-intelligence-platform
 python -m venv .venv
 ```
 
-Git Bash:
+Activate the environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in a POSIX shell.
 
 ```bash
-source .venv/Scripts/activate
+python -m pip install -r requirements.txt
 ```
 
-### 3. Install dependencies
+Copy `.env.example` to `.env` in the project root. Check that the database settings match the [Compose configuration](docker-compose.yml). The Python scripts connect to localhost on port **5433**. Keep local credentials out of version control.
 
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-Create `.env` from `.env.example`.
-
-### 5. Start PostgreSQL
+### 2. Start PostgreSQL and prepare the inputs
 
 ```bash
 docker compose up -d
+docker compose exec postgres pg_isready -U postgres
 ```
 
-The container maps:
+Wait until PostgreSQL reports that it accepts connections. If the six input files are missing, run the [synthetic data generator](src/data_generation/generate_data.py) before starting the pipeline.
 
-```text
-localhost:5433 → PostgreSQL:5432
+```bash
+python src/data_generation/generate_data.py
 ```
 
-### 6. Run the complete pipeline
+### 3. Run the pipeline and verify the result
 
 ```bash
 python run_pipeline.py
 ```
 
-### 7. Stop the environment
+A successful run ends with `EODIP PIPELINE COMPLETED SUCCESSFULLY`. To repeat only the checks, run `python src/validation/validate_pipeline.py`.
 
-```bash
-docker compose down
+Compare the warehouse counts to the report with all filters cleared. Counts can vary with the input dataset.
+
+```sql
+SELECT
+  (SELECT COUNT(*) FROM dwh.fact_sales) AS sales,
+  (SELECT COUNT(*) FROM dwh.fact_purchases) AS purchases;
 ```
 
-## Scope & Limitation
+Power BI reads `bi.vw_sales_performance`, `bi.vw_purchase_performance` and `bi.vw_supply_chain_performance`. Stop the local database with `docker compose down` when finished.
 
-The current implementation focuses on:
+## Scope
 
-- Sales
-- Procurement
-- Products
-- Suppliers
-- Customers
-- Warehouses
-
-A dedicated `fact_inventory` table is **not implemented** because the available source data does not provide a dedicated inventory or stock-movement dataset.
-
-Inventory metrics are therefore not artificially generated.
-
-## Future Improvements
-
-Potential extensions include:
-
-- Workflow orchestration with Airflow, Prefect or Dagster
-- Incremental data loading
-- Pipeline scheduling
-- Monitoring and alerting
-- CI/CD
-- Cloud deployment
-- Cloud Data Warehouse integration
-- Streaming and near-real-time ingestion
-- Advanced predictive analytics
-
-These extensions are outside the current project scope.
-
-## Key Skills Demonstrated
-
-**Python · SQL · PostgreSQL · ETL · Data Pipelines · Data Quality · Data Warehouse · Star Schema · Docker · Power BI · DAX · Git/GitHub**
+This is a batch pipeline. The inputs contain purchases and sales, but no stock movements or inventory snapshots. The model therefore does not report stock on hand.
