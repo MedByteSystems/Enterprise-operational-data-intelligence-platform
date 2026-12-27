@@ -1,36 +1,34 @@
-# EODIP
+# EODIP · Pilotage des ventes, des achats et des livraisons
 
-**Enterprise Operational Data Intelligence Platform**
+[English](README.en.md) · [Installation](#installation) · [Pipeline Python](run_pipeline.py) · [Contrôles qualité](src/validation/validate_pipeline.py) · [Schéma en étoile](docs/images/star-schema.svg)
 
-EODIP turns six operational CSV files into a PostgreSQL warehouse and a Power BI dashboard. The dashboard shows how sales and purchases change over time and which suppliers have the longest delivery delays.
+EODIP (*Enterprise Operational Data Intelligence Platform*) regroupe six fichiers CSV dans un entrepôt PostgreSQL. Le tableau de bord Power BI permet de comparer les ventes et les achats dans le temps et d’identifier les fournisseurs qui cumulent les retards de livraison les plus longs.
 
-[Run locally](#run-locally) · [Pipeline code](run_pipeline.py) · [Quality checks](src/validation/validate_pipeline.py) · [Star schema](docs/images/star-schema.svg)
+## Résultats sur données synthétiques
 
-## Results from a synthetic dataset
+Après nettoyage, le jeu de démonstration contient **98 315 ventes et 19 646 achats**. Le rapport suit sept indicateurs, dont le taux de livraisons en retard et le retard moyen. Ces chiffres proviennent de données fictives.
 
-The example dashboard covers **98,315 sales** and **19,646 purchases** after cleaning. It tracks seven indicators, including the late delivery rate and average delay. The figures describe a demonstration dataset and do not represent a company's operating results.
+![Tableau de bord Power BI présentant les ventes, les achats, le classement des produits et les retards par fournisseur](docs/images/EODIP_Sales_SupplyChain_Dashboard.png.png)
 
-![Power BI report showing sales and purchases by date, product rankings and supplier delays](docs/images/EODIP_Sales_SupplyChain_Dashboard.png.png)
+## Du fichier CSV au tableau de bord
 
-## How the data reaches Power BI
-
-| Stage | Responsibility | Source |
+| Étape | Traitement | Code |
 | --- | --- | --- |
-| Raw data | Load suppliers, products, customers, warehouses, purchases and sales into PostgreSQL. | [CSV ingestion](src/ingestion/load_raw.py) |
-| Staging | Standardize values, remove duplicates and check references before loading the warehouse. | [Data preparation](src/transformation/build_staging.py) |
-| Warehouse | Build two fact tables and five dimensions for dates, products, warehouses, customers and suppliers. | [Dimensional model](src/warehouse/build_dwh.py) |
-| Reporting | Expose sales, purchasing and supply chain views for Power BI. | [BI views](src/bi/build_bi.py) |
-| Validation | Check for empty tables, missing critical values, broken relationships and empty reporting views. | [Validation script](src/validation/validate_pipeline.py) |
+| Ingestion | Charger dans PostgreSQL les fournisseurs, les produits, les clients, les entrepôts, les achats et les ventes. | [Import CSV](src/ingestion/load_raw.py) |
+| Préparation | Uniformiser les valeurs, supprimer les doublons et vérifier les références. | [Transformation](src/transformation/build_staging.py) |
+| Modélisation | Construire deux tables de faits et cinq dimensions pour les dates, les produits, les entrepôts, les clients et les fournisseurs. | [Entrepôt de données](src/warehouse/build_dwh.py) |
+| Restitution | Créer les vues utilisées par Power BI pour les ventes, les achats et la logistique. | [Vues SQL](src/bi/build_bi.py) |
+| Validation | Détecter les tables ou vues vides, les valeurs critiques manquantes et les relations incohérentes. | [Contrôles](src/validation/validate_pipeline.py) |
 
-[View the architecture](docs/images/architecture.svg) · [View the warehouse schema](docs/images/star-schema.svg)
+[Architecture du projet](docs/images/architecture.svg) · [Schéma de l’entrepôt](docs/images/star-schema.svg)
 
-## Run locally
+## Installation
 
-Use Git, Python with a virtual environment, and Docker with Compose. Power BI Desktop is only needed to explore the report interactively.
+Installer Git, Python et Docker avec Compose. Power BI Desktop sert à explorer le rapport de façon interactive.
 
-**Use an isolated development database.** The pipeline replaces project tables and rebuilds views. The sample generator writes six CSV files to `data/raw/`. Keep any data you want to retain outside this demo environment.
+**Utiliser une base de développement isolée.** Le pipeline remplace les tables du projet et reconstruit les vues. Le générateur écrit six fichiers CSV dans `data/raw/`. Conserver les données à préserver hors du dossier de démonstration.
 
-### 1. Prepare the project
+### 1. Préparer le projet
 
 ```bash
 git clone https://github.com/MedByteSystems/Enterprise-operational-data-intelligence-platform.git
@@ -38,36 +36,36 @@ cd Enterprise-operational-data-intelligence-platform
 python -m venv .venv
 ```
 
-Activate the environment with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in a POSIX shell.
+Activer l’environnement avec `.\.venv\Scripts\Activate.ps1` dans PowerShell ou `source .venv/bin/activate` sous Linux ou macOS.
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` in the project root. Check that the database settings match the [Compose configuration](docker-compose.yml). The Python scripts connect to localhost on port **5433**. Keep local credentials out of version control.
+Copier `.env.example` dans un fichier `.env` à la racine du projet. Vérifier que les paramètres PostgreSQL correspondent à la [configuration Docker Compose](docker-compose.yml). Les scripts Python utilisent le port local **5433**. Garder les identifiants hors de Git.
 
-### 2. Start PostgreSQL and prepare the inputs
+### 2. Démarrer PostgreSQL et préparer les données
 
 ```bash
 docker compose up -d
 docker compose exec postgres pg_isready -U postgres
 ```
 
-Wait until PostgreSQL reports that it accepts connections. If the six input files are missing, run the [synthetic data generator](src/data_generation/generate_data.py) before starting the pipeline.
+Attendre que PostgreSQL accepte les connexions. Si les six fichiers d’entrée manquent, exécuter le [générateur de données synthétiques](src/data_generation/generate_data.py) avant le lancement du pipeline.
 
 ```bash
 python src/data_generation/generate_data.py
 ```
 
-### 3. Run the pipeline and verify the result
+### 3. Exécuter le pipeline et vérifier les résultats
 
 ```bash
 python run_pipeline.py
 ```
 
-A successful run ends with `EODIP PIPELINE COMPLETED SUCCESSFULLY`. To repeat only the checks, run `python src/validation/validate_pipeline.py`.
+Le message `EODIP PIPELINE COMPLETED SUCCESSFULLY` confirme la fin du traitement. Pour relancer uniquement les contrôles, exécuter `python src/validation/validate_pipeline.py`.
 
-Compare the warehouse counts to the report with all filters cleared. Counts can vary with the input dataset.
+Retirer les filtres dans Power BI et comparer les totaux du rapport aux résultats de la requête suivante. Les volumes dépendent du jeu de données utilisé.
 
 ```sql
 SELECT
@@ -75,8 +73,8 @@ SELECT
   (SELECT COUNT(*) FROM dwh.fact_purchases) AS purchases;
 ```
 
-Power BI reads `bi.vw_sales_performance`, `bi.vw_purchase_performance` and `bi.vw_supply_chain_performance`. Stop the local database with `docker compose down` when finished.
+Power BI consulte les vues `bi.vw_sales_performance`, `bi.vw_purchase_performance` et `bi.vw_supply_chain_performance`. Arrêter la base locale avec `docker compose down` après utilisation.
 
-## Scope
+## Périmètre
 
-This is a batch pipeline. The inputs contain purchases and sales, but no stock movements or inventory snapshots. The model therefore does not report stock on hand.
+Le pipeline traite les données par lots. Les fichiers contiennent les achats et les ventes. En l’absence de mouvements de stock et de relevés d’inventaire, le tableau de bord ne calcule pas les quantités disponibles en entrepôt.
